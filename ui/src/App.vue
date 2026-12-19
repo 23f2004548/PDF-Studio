@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import PageOrganizer from './PageOrganizer.vue'
 import * as pdfjs from 'pdfjs-dist'
 import PDFWorker from './pdf.worker.wrapper.ts?worker'
 
@@ -1560,6 +1561,8 @@ onUnmounted(() => {
             </button>
           </div>
           
+          <PageOrganizer v-if="pdfDocument && !isLoading" :key="currentPdfPath ?? ''"
+            :pdf="pdfDocument" :current="currentPage" :name="currentPdfName || 'document.pdf'" />
           <div v-if="totalPages > 0" class="thumb-list" ref="thumbnailListRef">
             <button 
               v-for="pageNum in totalPages" 
