@@ -16,8 +16,10 @@ public class Reader extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         view = new WebView(this);
-        setContentView(view);
-        view.setOnApplyWindowInsetsListener((v,i)->{
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.addView(view);
+        setContentView(root);
+        root.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
                 i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
             return i.consumeSystemWindowInsets();

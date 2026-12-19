@@ -12,3 +12,9 @@ The signer prompts for a password. Keep signing keys outside the repository. The
 Check on Android by opening a three-page text PDF, searching for a word on the second page, saving a note and bookmark, and reopening the same file. Export pages 3,1 with a right rotation and append the original. Verify five pages, only the first two rotated. Check cancellation in both file pickers.
 
 The app limits total input to 32 MB. Notes and bookmarks live in local app storage and are excluded from exports. Clearing app data or uninstalling removes them. Scans require a text layer to search. Use unencrypted PDFs. Interactive forms and signatures may not survive export.
+
+## Android 1.1
+
+The reader uses a dark desktop-inspired toolbar and bottom sheets. Swipe left or right at fit width to change pages. Use pinch or the zoom buttons to resize, and tap Fit to reset. Pages shows thumbnails in groups of nine. Tap the marker and drag a rectangle to highlight, then tap Done. Highlights and reading position are saved locally for each file and excluded from PDF export. The pin saves a private copy on this device. Removing a pinned copy leaves the original and local annotations in place.
+
+Check phone widths from 320 to 412 pixels and landscape. Verify pin/reopen, page resume, undo, quick tools and rotation while reading. Install over v1.0 with the same signer to preserve previous local data.

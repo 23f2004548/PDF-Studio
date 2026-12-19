@@ -1,5 +1,5 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
-<path android:fillColor="#153F3C" android:pathData="M0,0H96V96H0Z"/>
-<path android:fillColor="#DFFFF1" android:pathData="M28,19H55L69,33V77H28Z"/>
-<path android:fillColor="#37C99F" android:pathData="M55,19V33H69Z M37,44H60V49H37Z M37,56H53V61H37Z"/>
+<path android:fillColor="#202020" android:pathData="M0,0H96V96H0Z"/>
+<path android:fillColor="#F3F4F6" android:pathData="M28,19H55L69,33V77H28Z"/>
+<path android:fillColor="#E5483F" android:pathData="M55,19V33H69Z M37,44H60V49H37Z M37,56H53V61H37Z"/>
 </vector>
