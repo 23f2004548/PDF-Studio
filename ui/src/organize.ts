@@ -21,7 +21,7 @@ export function pageOrder(input: string, count: number) {
   return pages
 }
 
-type Highlight = { x: number; y: number; w: number; h: number; ink: string }
+type Highlight = { points: [number,number][]; size: number; ink: string } | { x: number; y: number; w: number; h: number; ink: string }
 type ExportOptions = {
   watermark?: string
   numbers?: boolean
@@ -49,6 +49,15 @@ function highlight(page: PDFPage, boxes: Highlight[]) {
   page.pushOperators(pushGraphicsState(), transform)
   for (const box of boxes) {
     const value = parseInt(box.ink.slice(1), 16)
+    if ('points' in box) {
+      const color = rgb((value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255)
+      const xy = ([x,y]: [number,number]) => ({ x: x * width, y: (1 - y) * height })
+      for (let i = 1; i < box.points.length; i++) {
+        page.drawLine({ start: xy(box.points[i - 1]), end: xy(box.points[i]),
+          thickness: box.size * width, color, lineCap: 1 })
+      }
+      continue
+    }
     page.drawRectangle({
       x: Math.min(box.x, box.x + box.w) * width,
       y: (1 - Math.max(box.y, box.y + box.h)) * height,

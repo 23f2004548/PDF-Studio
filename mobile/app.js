@@ -3,43 +3,183 @@ import { organize, subset } from '../ui/src/organize.ts'
 pdf.GlobalWorkerOptions.workerSrc='./worker.js'
 const $=s=>document.querySelector(s)
 const on=(id,fn)=>$('#'+id).onclick=fn
-const modal=$('dialog'), canvas=$('canvas'), area=$('main')
-let action="", doc, page=1, zoom=1, renderId=0, searchId=0, timer, data, key, busy=false
+const modal=$('dialog'), area=$('main')
+let action="", doc, page=1, zoom=1, searchId=0, timer, data, key, busy=false
 function tell(text){
   clearTimeout(timer)
   $('#msg').textContent=text
   timer=setTimeout(()=>$('#msg').textContent='',3500)
 }
-async function show(n=page){
-  if(!doc)return
-  if(page!==n)marking(false)
-  page=Math.min(doc.numPages,Math.max(1,Math.trunc(n)||1))
-  $('#page').value=page
-  $('#prev').disabled=page===1
-  $('#next').disabled=page===doc.numPages
-  $('#fit').textContent=zoom===1?'Fit':Math.round(100*zoom)+'%'
-  try{localStorage.setItem('position-'+key,page)}catch{}
-  const id=++renderId
+const stack=$('#stack')
+let continuous=localStorage.getItem('layout')!=='single'
+let heights=[],offsets=[],width=0, viewWidth=0, active=new Map(), pendingFrame=0
+let gesture, stroke, tool='highlight', ink='#ffde36', redo=new Map()
+const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
+function current(n){
+  page=n
+  if(document.activeElement!==$('#page'))$('#page').value=n
+  $('#prev').disabled=n===1
+  $('#next').disabled=n===doc.numPages
+  try{localStorage.setItem('position-'+key,n)}catch{}
+  historyButtons()
+}
+function discard(item){
+  item.task?.cancel()
+  item.node.remove()
+  item.paper.width=item.layer.width=0
+}
+function clearView(){
+  for(const item of active.values())discard(item)
+  active.clear()
+  heights=[]
+  offsets=[]
+  gesture=stroke=null
+  redo.clear()
+  cancelAnimationFrame(pendingFrame)
+  pendingFrame=0
+}
+function height(n){return width*(heights[n]||1.414)}
+function layout(){
+  viewWidth=area.clientWidth
+  width=Math.max(1,Math.round(viewWidth*zoom))
+  let y=0
+  if(continuous){
+    for(let n=1;n<=doc.numPages;n++){
+      offsets[n]=y
+      y+=height(n)+10
+    }
+    // Allow the last page to align with the top of the viewport.
+    y+=Math.max(0,area.clientHeight-height(doc.numPages)-10)
+  }else{
+    offsets[page]=Math.max(0,(area.clientHeight-height(page))/2)
+    y=Math.max(area.clientHeight,height(page))
+  }
+  stack.style.width=width+'px'
+  stack.style.height=Math.ceil(y)+'px'
+  for(const [n,item] of active)place(n,item)
+  $('#fit').textContent=zoom===1?'Fit':Math.round(zoom*100)+'%'
+  $('#flow').textContent=continuous?'Continuous':'Single page'
+  $('#flow').setAttribute('aria-pressed',String(continuous))
+}
+function place(n,item){
+  item.node.style.top=offsets[n]+'px'
+  item.node.style.height=height(n)+'px'
+}
+function at(y){
+  if(!continuous)return page
+  let a=1,b=doc.numPages
+  while(a<b){
+    const mid=Math.ceil((a+b)/2)
+    if(offsets[mid]<=y)a=mid
+    else b=mid-1
+  }
+  return a
+}
+function schedule(){
+  if(!pendingFrame)pendingFrame=requestAnimationFrame(()=>{
+    pendingFrame=0
+    if(!doc||gesture?.span||stroke)return
+    const n=at(area.scrollTop+Math.min(area.clientHeight*.3,height(page)*.45))
+    if(n!==page)current(n)
+    update()
+  })
+}
+area.addEventListener('scroll',schedule)
+function update(){
+  const start=continuous?Math.max(1,at(area.scrollTop)-1):page
+  const end=continuous?Math.min(doc.numPages,at(area.scrollTop+area.clientHeight)+1):page
+  for(const [n,item] of active){
+    if(n<start||n>end){
+      active.delete(n)
+      discard(item)
+    }
+  }
+  const order=[page]
+  for(let n=start;n<=end;n++)if(n!==page)order.push(n)
+  for(const n of order){
+    let item=active.get(n)
+    if(!item){
+      const node=document.createElement('div')
+      node.className='sheet'
+      node.dataset.page=n
+      node.setAttribute('aria-label','Page '+n)
+      const paper=document.createElement('canvas'),layer=document.createElement('canvas')
+      layer.className='ink'
+      node.append(paper,layer)
+      stack.append(node)
+      item={node,paper,layer}
+      active.set(n,item)
+      place(n,item)
+    }
+    if(item.target!==width)render(n,item)
+  }
+}
+async function render(n,item){
+  item.task?.cancel()
+  const token=item.token=Symbol()
+  item.target=width
+  const live=()=>active.get(n)===item&&item.token===token
   try{
-    const p=await doc.getPage(page)
-    if(id!==renderId)return
-    const width=area.clientWidth*zoom
+    const p=await doc.getPage(n)
+    if(!live())return
     const base=p.getViewport({scale:1})
-    const scale=Math.min(width*devicePixelRatio/base.width, Math.sqrt(6000000/(base.width*base.height)),4096/Math.max(base.width,base.height))
+    if(!heights[n]){
+      const top=at(area.scrollTop), delta=area.scrollTop-offsets[top]
+      heights[n]=base.height/base.width
+      layout()
+      if(continuous)area.scrollTop=offsets[top]+delta
+      schedule()
+    }
+    const scale=Math.min(width*devicePixelRatio/base.width,Math.sqrt(2600000/(base.width*base.height)),4096/Math.max(base.width,base.height))
     const viewport=p.getViewport({scale})
     const temp=document.createElement('canvas')
     temp.width=viewport.width
     temp.height=viewport.height
-    await p.render({canvas:temp,viewport}).promise
-    if(id!==renderId)return
-    canvas.width=temp.width
-    canvas.height=temp.height
-    canvas.style.width=width+'px'
-    original=temp
-    paint()
-    area.scrollTo(0,0)
+    item.task=p.render({canvas:temp,viewport})
+    await item.task.promise
+    if(!live())return
+    item.task=null
+    item.paper.replaceWith(temp)
+    item.paper.width=0
+    item.paper=temp
+    item.layer.width=temp.width
+    item.layer.height=temp.height
+    item.ready=true
+    paint(n)
     p.cleanup()
-  }catch{if(id===renderId)tell('Could not display this page.')}
+  }catch(error){
+    if(live()&&error.name!=='RenderingCancelledException')tell('Could not display page '+n+'.')
+  }
+}
+function show(n=page){
+  if(!doc)return
+  const target=clamp(Math.trunc(n)||1,1,doc.numPages)
+  if(page!==target)marking(false)
+  current(target)
+  layout()
+  area.scrollTo(0,continuous?offsets[target]:0)
+  update()
+}
+on('flow',()=>{
+  continuous=!continuous
+  localStorage.setItem('layout',continuous?'continuous':'single')
+  modal.close()
+  show()
+})
+function anchor(x,y){
+  const n=at(area.scrollTop+y)
+  return {n,x:(area.scrollLeft+x-Math.max(0,(viewWidth-width)/2))/width,y:(area.scrollTop+y-offsets[n])/height(n)}
+}
+function magnify(value,focus,x,y,preview=false){
+  zoom=clamp(value,.5,4)
+  layout()
+  area.scrollTo(focus.x*width+Math.max(0,(viewWidth-width)/2)-x,offsets[focus.n]+focus.y*height(focus.n)-y)
+  if(!preview)update()
+}
+function centerZoom(value){
+  if(!doc)return
+  const x=area.clientWidth/2,y=area.clientHeight/2
+  magnify(value,anchor(x,y),x,y)
 }
 $('#open').onchange=async e=>{
   const file=e.target.files[0]
@@ -56,6 +196,7 @@ async function load(file){
     const hash=await crypto.subtle.digest('SHA-256',bytes)
     const next=await pdf.getDocument({data:bytes,cMapUrl:new URL('./cmaps/',location.href).href,cMapPacked:true,
       standardFontDataUrl:new URL('./standard_fonts/',location.href).href,wasmUrl:new URL('./wasm/',location.href).href}).promise
+    clearView()
     doc?.destroy()
     doc=next
     key='studio-'+Array.from(new Uint8Array(hash)).join('-')
@@ -96,10 +237,12 @@ async function load(file){
 }
 on('prev',()=>show(page-1))
 on('next',()=>show(page+1))
-$('#page').onchange=e=>show(+e.target.value)
+$('#page').onchange=e=>{e.target.blur();show(+e.target.value)}
 for(const [id,delta] of [['minus',-.25],['plus',.25],['fit',0]])
-  on(id,()=>{zoom=delta?Math.min(4,Math.max(.5,zoom+delta)):1;show()})
-window.onresize=()=>{if(!modal.open)show()}
+  on(id,()=>{centerZoom(delta?zoom+delta:1)})
+new ResizeObserver(()=>{
+  if(doc&&offsets.length&&area.clientWidth)centerZoom(zoom)
+}).observe(area)
 function panel(id,title){
   document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==id)
   $('h2').textContent=title
@@ -119,11 +262,9 @@ window.back=()=>{
   if(!doc)return false
   if(!$('#palette').hidden){marking(false);return true}
   reading(false)
-  renderId++
+  clearView()
   doc.destroy()
   doc=null
-  original=null
-  canvas.width=0
   for(const el of [area,$('nav'),$('footer')])el.hidden=true
   $('#home').hidden=false
   $('#title').textContent='PDF Studio'
@@ -131,7 +272,7 @@ window.back=()=>{
 }
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(data))}
-  catch{$('#error').textContent='Device storage full. Changes could not be saved.'}
+  catch{tell('Device storage full. Changes could not be saved.')}
 }
 function result(n,text){
   const b=document.createElement('button')
@@ -340,95 +481,150 @@ on('pin',async()=>{
 })
 refresh()
 
-let gesture
 const distance=([a,b])=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
+function midpoint([a,b]){
+  const r=area.getBoundingClientRect()
+  return [(a.clientX+b.clientX)/2-r.left,(a.clientY+b.clientY)/2-r.top]
+}
 area.addEventListener('touchstart',e=>{
   if(!$('#palette').hidden)return
-  const point=e.touches[0]
-  gesture={x:point.clientX,y:point.clientY,zoom,span:e.touches.length===2?distance(e.touches):0}
+  const first=e.touches[0]
+  gesture={x:first.clientX,y:first.clientY,zoom}
+  if(e.touches.length===2){
+    gesture.span=distance(e.touches)
+    gesture.focus=anchor(...midpoint(e.touches))
+  }
 },{passive:true})
 area.addEventListener('touchmove',e=>{
   if(!gesture?.span||e.touches.length!==2)return
   e.preventDefault()
-  zoom=Math.max(.5,Math.min(4,gesture.zoom*distance(e.touches)/gesture.span))
-  canvas.style.width=area.clientWidth*zoom+'px'
+  magnify(gesture.zoom*distance(e.touches)/gesture.span,gesture.focus,...midpoint(e.touches),true)
 },{passive:false})
 area.addEventListener('touchend',e=>{
   if(!gesture)return
   const {x,y,span}=gesture
   gesture=null
-  if(span){show();return}
+  if(span){schedule();return}
   const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y
-  if(zoom<=1&&Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*2)show(page+(dx<0?1:-1))
+  if(!continuous&&zoom<=1&&Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*2)show(page+(dx<0?1:-1))
 })
-area.ontouchcancel=()=>{gesture=null}
-
-let original, stroke, ink='#ffde36'
-function marking(active){
+area.ontouchcancel=()=>{gesture=null;schedule()}
+area.ondblclick=e=>{
+  if(!$('#palette').hidden)return
+  const r=area.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top
+  magnify(zoom>1?1:2,anchor(x,y),x,y)
+}
+function marking(enabled){
+  const n=stroke?.page
   stroke=null
-  $('#palette').hidden=!active
-  document.body.classList.toggle('marking',active)
-  $('#marker').setAttribute('aria-pressed',String(active))
+  if(n)paint(n)
+  $('#palette').hidden=!enabled
+  document.body.classList.toggle('marking',enabled)
+  $('#marker').setAttribute('aria-pressed',String(enabled))
+  if(doc&&width&&offsets.length){layout();schedule()}
 }
-function paint(box){
-  if(!original)return
-  const ctx=canvas.getContext('2d')
-  ctx.drawImage(original,0,0)
-  ctx.save()
-  ctx.globalCompositeOperation='multiply'
-  ctx.globalAlpha=.55
-  for(const item of [...(data.highlights?.[page]||[]),box]){
-    if(!item)continue
-    ctx.fillStyle=item.ink
-    ctx.fillRect(item.x*canvas.width,item.y*canvas.height,item.w*canvas.width,item.h*canvas.height)
+function paint(n){
+  const layer=active.get(n)?.layer
+  if(!layer)return
+  const ctx=layer.getContext('2d'),w=layer.width,h=layer.height
+  ctx.clearRect(0,0,w,h)
+  ctx.lineCap=ctx.lineJoin='round'
+  for(const mark of [...(data.highlights?.[n]||[]),stroke?.page===n?stroke.mark:null]){
+    if(!mark)continue
+    if(mark.points){
+      ctx.globalAlpha=1
+      ctx.strokeStyle=mark.ink
+      ctx.lineWidth=mark.size*w
+      ctx.beginPath()
+      mark.points.forEach(([x,y],i)=>i?ctx.lineTo(x*w,y*h):ctx.moveTo(x*w,y*h))
+      ctx.stroke()
+    }else{
+      ctx.globalAlpha=.55
+      ctx.fillStyle=mark.ink
+      ctx.fillRect(mark.x*w,mark.y*h,mark.w*w,mark.h*h)
+    }
   }
-  ctx.restore()
 }
-for(const button of document.querySelectorAll('[data-ink]')){
-  button.style.setProperty('--ink',button.dataset.ink)
-  button.onclick=()=>{
-    ink=button.dataset.ink
-    for(const b of document.querySelectorAll('[data-ink]'))b.setAttribute('aria-pressed',String(b===button))
+function historyButtons(){
+  $('#undo').disabled=!data?.highlights?.[page]?.length
+  $('#redo').disabled=!redo.get(page)?.length
+}
+function color(value){
+  ink=value
+  for(const b of document.querySelectorAll('[data-ink]'))b.setAttribute('aria-pressed',String(b.dataset.ink===ink))
+}
+for(const b of document.querySelectorAll('[data-ink]')){
+  b.style.setProperty('--ink',b.dataset.ink)
+  b.onclick=()=>color(b.dataset.ink)
+}
+for(const b of document.querySelectorAll('[data-tool]')){
+  b.onclick=()=>{
+    tool=b.dataset.tool
+    for(const t of document.querySelectorAll('[data-tool]'))t.setAttribute('aria-pressed',String(t===b))
+    color(tool==='highlight'?'#ffde36':'#245ad6')
   }
 }
-$('[data-ink]').click()
-on('marker',()=>{
-  marking($('#palette').hidden)
-  if(!$('#palette').hidden)tell('Drag across the page to highlight.')
-})
+$('[data-tool]').click()
+on('marker',()=>marking($('#palette').hidden))
 on('finish',()=>marking(false))
 on('undo',()=>{
-  data.highlights?.[page]?.pop()
-  persist()
-  paint()
+  const mark=data.highlights?.[page]?.pop()
+  if(!mark)return
+  if(!redo.has(page))redo.set(page,[])
+  redo.get(page).push(mark)
+  persist();paint(page);historyButtons()
+})
+on('redo',()=>{
+  const mark=redo.get(page)?.pop()
+  if(!mark)return
+  data.highlights[page].push(mark)
+  persist();paint(page);historyButtons()
 })
 function point(e){
-  const rect=canvas.getBoundingClientRect()
-  const limit=n=>Math.min(1,Math.max(0,n))
-  return {x:limit((e.clientX-rect.left)/rect.width),y:limit((e.clientY-rect.top)/rect.height)}
+  const rect=stroke.layer.getBoundingClientRect()
+  return [clamp((e.clientX-rect.left)/rect.width,0,1),clamp((e.clientY-rect.top)/rect.height,0,1)]
 }
-canvas.onpointerdown=e=>{
-  if($('#palette').hidden||!e.isPrimary)return
-  canvas.setPointerCapture(e.pointerId)
-  stroke={...point(e),ink,w:0,h:0}
+area.onpointerdown=e=>{
+  if($('#palette').hidden||!e.isPrimary||!e.target.matches('.ink'))return
+  const n=Number(e.target.parentNode.dataset.page)
+  if(!active.get(n)?.ready)return
+  current(n)
+  e.target.setPointerCapture(e.pointerId)
+  stroke={page:n,layer:e.target,id:e.pointerId}
+  const [x,y]=point(e)
+  stroke.mark=tool==='highlight'?{x,y,ink,w:0,h:0}:{ink,size:tool==='pen'?.005:.003,points:[[x,y]]}
 }
-canvas.onpointermove=e=>{
-  if(!stroke||!e.isPrimary)return
-  const end=point(e)
-  stroke.w=end.x-stroke.x
-  stroke.h=end.y-stroke.y
-  if(Math.abs(stroke.h)<.018)stroke.h=.018
-  paint(stroke)
+function extend(e){
+  const m=stroke.mark,[x,y]=point(e)
+  if(m.points){
+    if(tool==='underline')m.points[1]=[x,m.points[0][1]]
+    else{
+      const last=m.points[m.points.length-1]
+      if(Math.hypot(last[0]-x,last[1]-y)>.0008)m.points.push([x,y])
+    }
+  }else{
+    m.w=x-m.x
+    m.h=Math.abs(y-m.y)<.018?.018:y-m.y
+  }
 }
-canvas.onpointerup=e=>{
-  if(!stroke||!e.isPrimary)return
-  if(Math.abs(stroke.w)>.01){
+area.onpointermove=e=>{
+  if(stroke?.id!==e.pointerId)return
+  extend(e)
+  paint(stroke.page)
+}
+area.onpointerup=e=>{
+  if(stroke?.id!==e.pointerId)return
+  extend(e)
+  const {page:n,mark}=stroke
+  stroke=null
+  if(mark.points?mark.points.length>1:Math.abs(mark.w)>.01){
     data.highlights??={}
-    data.highlights[page]??=[]
-    data.highlights[page].push(stroke)
+    data.highlights[n]??=[]
+    data.highlights[n].push(mark)
+    redo.delete(n)
     persist()
   }
-  stroke=null
-  paint()
+  paint(n)
+  historyButtons()
 }
-canvas.onpointercancel=()=>{stroke=null;paint()}
+area.onpointercancel=()=>{if(stroke){const n=stroke.page;stroke=null;paint(n)}}

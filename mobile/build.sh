@@ -16,5 +16,5 @@ javac -source 8 -target 8 -classpath "$jar" -d out/classes Reader.java
 "$tools/aapt" package -f -M AndroidManifest.xml -I "$jar" -S res -A out/assets -F out/raw.apk
 (cd out && "$tools/aapt" add raw.apk classes.dex)
 "$tools/zipalign" -f 4 out/raw.apk out/aligned.apk
-"$tools/apksigner" sign --ks "${KEYSTORE:?Set KEYSTORE}" --out out/PDF-Studio-1.2.apk out/aligned.apk
-"$tools/apksigner" verify --verbose out/PDF-Studio-1.2.apk
+"$tools/apksigner" sign --ks "${KEYSTORE:?Set KEYSTORE}" --out out/PDF-Studio-1.3.apk out/aligned.apk
+"$tools/apksigner" verify --verbose out/PDF-Studio-1.3.apk

@@ -82,22 +82,41 @@ header{gap:3px}
 .check { display:flex; align-items:center; gap:12px; min-height:46px }
 .check input { margin:0; width:21px; min-height:21px; accent-color:var(--red) }
 #organize p { font-size:13px }
+main{display:block;position:relative;overflow-anchor:none;min-width:0;overscroll-behavior:contain}
+#stack{position:relative;margin:auto}
+.sheet{position:absolute;width:100%;background:white;box-shadow:0 3px 10px #0004;isolation:isolate}
+.sheet canvas{position:absolute;inset:0;display:block;width:100%;height:100%;box-shadow:none}
+.ink{mix-blend-mode:multiply}
+#palette{flex-direction:column;gap:4px}
+#palette>div{display:flex;gap:2px;justify-content:center}
+#palette button{padding:4px 7px;font-size:13px}
+#palette .colors button{padding:3px;background:transparent;flex:1;max-width:56px;min-width:0;font-size:24px}
+#palette [data-ink]:before{border:1px solid #ffffff50}
+#palette #finish,#flow{color:var(--blue)}
+#palette .modes button{flex:auto}
+#palette [data-tool][aria-pressed=true]{background:#25395a;color:#bdd5ff}
+@media(max-height:480px) and (orientation:landscape){
+body.reading{grid-template-columns:minmax(0,1fr) 76px}
+body.marking{grid-template-rows:48px 1fr auto}
+#palette{flex-direction:row;flex-wrap:wrap}
+#palette .colors{flex:auto;min-width:245px}
+}
 </style>
-<header><span class="paper" id="brand">PDF</span><button id="exit" hidden aria-label="Home"></button><b id="title">PDF Studio</b><button id="marker" aria-label="Highlight" hidden></button><button id="pin" aria-label="Pin a copy to this device" hidden></button><label class="pick" id="browse" hidden>Open<input id="open" type="file" accept="application/pdf" hidden></label></header>
+<header><span class="paper" id="brand">PDF</span><button id="exit" hidden aria-label="Home"></button><b id="title">PDF Studio</b><button id="marker" aria-label="Annotate" hidden></button><button id="pin" aria-label="Pin a copy to this device" hidden></button><label class="pick" id="browse" hidden>Open<input id="open" type="file" accept="application/pdf" hidden></label></header>
 <article id="home">
 <div class="hero"><div class="stack"><div class="paper">PDF</div></div>
-<h1>Welcome to PDF Studio</h1><p>Read, annotate and organize PDFs offline.</p>
+<h1>Welcome to PDF Studio</h1><p>Scroll, draw and organize PDFs offline.</p>
 <label for="open" id="choose" class="primary pick">Open PDF File</label></div>
 <h3>Quick tools</h3>
 <div class="grid"><button id="merge">Merge</button><button id="extract">Extract</button><button id="rotate">Rotate</button><button id="stamp">Watermark</button><button id="paginate">Number</button><button id="parity">Odd / even</button></div>
 <h3>Pinned files</h3><div id="library"></div>
 </article>
 <footer hidden><button id="prev" aria-label="Previous"></button><input id="page" type="number" aria-label="Page"><span id="count"></span><button id="next" aria-label="Next"></button><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></footer>
-<div id="palette" hidden><button aria-label="Yellow" data-ink="#ffde36"></button><button aria-label="Green" data-ink="#58df99"></button><button aria-label="Pink" data-ink="#ff82bb"></button><button id="undo">Undo</button><button id="finish">Done</button></div><main hidden><canvas></canvas></main>
+<div id="palette" hidden><div class="modes"><button data-tool="highlight">Highlight</button><button data-tool="pen">Pen</button><button data-tool="underline">Underline</button><button id="finish">Done</button></div><div class="colors"><button aria-label="Blue" data-ink="#245ad6"></button><button aria-label="Black" data-ink="#202020"></button><button aria-label="Yellow" data-ink="#ffde36"></button><button aria-label="Green" data-ink="#58df99"></button><button aria-label="Pink" data-ink="#ff82bb"></button><button id="undo" aria-label="Undo">↶</button><button id="redo" aria-label="Redo">↷</button></div></div><main hidden><div id="stack"></div></main>
 <nav hidden><button id="list">Pages</button><button id="find">Search</button><button id="marks">Saved</button><button id="notes">Notes</button><button id="tools">Organize</button></nav>
 <div role="status" id="msg"></div>
 <dialog><div class="row"><h2></h2><button id="close">Done</button></div>
-<section id="pages"><div class="row"><button id="before">Previous</button><span id="span"></span><button id="after">Next</button></div><div id="thumbs"></div></section>
+<section id="pages"><div class="row">Reading mode<button id="flow">Continuous</button></div><div class="row"><button id="before">Previous</button><span id="span"></span><button id="after">Next</button></div><div id="thumbs"></div></section>
 <section id="search"><form><input placeholder="Find text in this PDF" required type="search" id="query"><button class="primary">Search pages</button></form></section>
 <section id="bookmark"><button class="primary" id="toggle"></button></section>
 <section id="note"><textarea placeholder="Write a note for this page…"></textarea><p>Saved automatically on this device.</p></section>
@@ -108,8 +127,8 @@ header{gap:3px}
 <h3>Export options</h3>
 <label>Watermark on all pages<input id="watermark" placeholder="Optional, e.g. Draft" maxlength="60"></label>
 <label class="check"><input id="numbers" type="checkbox">Number all pages</label>
-<label class="check"><input id="highlights" type="checkbox">Include my highlights</label>
-<p>Numbers and watermarks apply to appended pages too. Highlights become permanent in the copy. Notes stay private. Forms and signatures may be lost.</p>
+<label class="check"><input id="highlights" type="checkbox">Include highlights, pen and underlines</label>
+<p>Numbers and watermarks apply to appended pages too. Annotations become permanent in the copy. Notes stay private. Forms and signatures may be lost.</p>
 <button id="save" class="primary">Save new PDF</button></section>
 <div id="error" role="alert"></div><div id="results"></div></dialog>
 <script type="module" src="./app.js"></script></html>
