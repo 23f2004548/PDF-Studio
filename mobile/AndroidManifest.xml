@@ -1,5 +1,6 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.pdfstudio.reader" android:versionCode="6" android:versionName="1.5">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.pdfstudio.reader" android:versionCode="7" android:versionName="1.6">
 <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+<uses-permission android:name="android.permission.USE_BIOMETRIC"/>
 <application android:label="PDF Studio" android:allowBackup="false" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar">
 <provider android:name=".Capture" android:authorities="app.pdfstudio.reader.capture" android:exported="false" android:grantUriPermissions="true"/>
 <activity android:name=".Reader" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">

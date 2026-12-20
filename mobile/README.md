@@ -8,7 +8,7 @@ Use Node 22.18+, JDK 17, Android SDK platform 35 and build tools 35.0.0 on Linux
     (cd mobile && npm ci --ignore-scripts)
     bash mobile/build.sh
 
-The signer prompts for a password. Keep signing keys outside the repository. The output is mobile/out/PDF-Studio-1.5.apk. Use the same signing key for upgrades.
+The signer prompts for a password. Keep signing keys outside the repository. The output is mobile/out/PDF-Studio-1.6.apk. Use the same signing key for upgrades.
 
 Check on Android by opening a three-page text PDF, searching for a word on the second page, saving a note and bookmark, and reopening the same file. Export pages 3,1 with a right rotation and append the original. Verify five pages, only the first two rotated. Check cancellation in both file pickers.
 
@@ -58,3 +58,13 @@ With a built APK and its unpackaged assets in mobile/out/assets, use a temporary
 The scan export rebuilds selected pages as JPEG images. The invisible text layer approximates each recognized line. Recognition may miss handwriting, low contrast, uncommon characters and non-English text. Original links, forms, signatures and reader notes are not preserved. Keep the original. Combined photo input is limited to 32 MB. Use smaller page ranges if a long job exceeds device memory or the output limit.
 
 After building, run `python mobile/tests/scan.py` and `python mobile/tests/smoke.py` with Playwright Chromium, PyMuPDF and Pillow. The tests use simulated file inputs and Android save callbacks. On a phone, check camera success and cancellation, full-resolution images, portrait rotation, system document saving and reopening saved files in airplane mode.
+
+## Android 1.6
+
+Library reads the same IndexedDB files store used by previous releases. Add PDFs in bulk or pin an open document. Imports are limited to 32 MB per PDF. Identical files share a content ID. A PDF belongs to one folder and can have multiple tags. Choose a folder before importing or tap the file’s three dots to move it. Removing a folder leaves its PDFs under Unfiled. Removing a saved copy keeps the external original, page notes and reading position.
+
+Search names, tags and folder names instantly. Search inside also checks each filtered PDF locally and links to its first matching page. It skips unreadable and password-protected contents. Scanned files need a text layer from OCR. Search runs on demand without saving a separate full-text index. Sorting offers recent activity, name or file size. Old saved files gain size and recency metadata when reopened.
+
+The top-right lock opens the optional Android app lock. Authenticate to enable or disable it. On Android 10 and later the system prompt offers biometrics or device credentials where supported. Android 8–9 use screen-lock confirmation. Returning after the activity stops, including after using an external file picker, can prompt again. Reconfigure the device screen lock in Android settings if it was removed. The gate does not encrypt PDF files or app data. Use Protect for individual PDFs.
+
+Run `python mobile/tests/library.py` with Playwright Chromium and PyMuPDF. Optionally set PREVIOUS_APK to an absolute v1.5 APK path to exercise reopening a v1.5 pin, and CHROMIUM to a browser binary. On-device checks include enabling and cancelling authentication, relaunching, backgrounding, failing and retrying unlock, returning from camera and file picker, disabling lock, and verifying notes are still available.

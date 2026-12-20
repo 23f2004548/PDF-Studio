@@ -127,21 +127,76 @@ body.marking{grid-template-rows:48px 1fr auto}
 #transcript{margin-top:20px}
 #scanPage{font-size:14px}
 #scanner p{font-size:13px}
+#libraryTabs{display:flex;border-bottom:1px solid var(--line);background:#202020;justify-content:center}
+#libraryTabs button{border-radius:0;min-width:100px;background:none;color:var(--muted);border-bottom:2px solid transparent}
+#libraryTabs [aria-pressed=true]{border-color:var(--red);color:#fff}
+body.reading #libraryTabs,body.reading #privacyBtn{display:none}
+#privacyBtn.active{color:#72d6ac}
+#catalog{padding:20px 0 8px}
+.libhead,#filters{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.libhead{margin:6px 0 12px}
+#catalog .pick{background:var(--red);font-size:14px;padding:10px 14px}
+#libQuery{width:100%;font-size:15px}
+#filters button,#catalog select,#catalog .check,#changeFolder{font-size:13px;white-space:nowrap;padding:7px}
+#filters button{flex:auto}
+#filters [aria-pressed=true]{background:#233553;color:#b9d3ff}
+#folders,#tagList{flex:1;width:1px}
+#libStatus,#fileLabel{font-size:13px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+#library .entry{display:flex;align-items:center;gap:2px;border-radius:14px;margin:8px 0;background:#242424;border:1px solid var(--line);padding:6px}
+#library .entry button{background:none}
+#library .entry .openFile{display:block;flex:1;text-align:left;min-width:0}
+.openFile strong,.openFile small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.openFile small{white-space:normal;overflow-wrap:anywhere;font-size:12px;color:var(--muted);font-weight:400;margin-top:6px}
+#library .favorite{font-size:23px;color:#aaa;min-width:44px}
+#library .favorite[aria-pressed=true]{color:#f5b964}
+#library .hit{display:block;color:#abd0ff;white-space:normal;font-size:13px;margin-top:8px}
+#dropCopy,#dropFolder{margin:14px auto 0;color:#ffa09b}
+#catalog:not([hidden])+#library:empty:after{content:"Add PDFs or change the current filters."}
+@media(max-width:350px){#filters button,#catalog select,#changeFolder{font-size:12px;padding:5px}}
 </style>
-<header><span class="paper" id="brand">PDF</span><button id="exit" hidden aria-label="Home"></button><b id="title">PDF Studio</b><button id="marker" aria-label="Annotate" hidden></button><button id="pin" aria-label="Pin a copy to this device" hidden></button><label class="pick" id="browse" hidden>Open<input id="open" type="file" accept="application/pdf" hidden></label></header>
-<article id="home">
+<header><span class="paper" id="brand">PDF</span><button id="exit" hidden aria-label="Home"></button><b id="title">PDF Studio</b><button id="marker" aria-label="Annotate" hidden></button><button id="pin" aria-label="Pin a copy to this device" hidden></button><label class="pick" id="browse" hidden>Open<input id="open" type="file" accept="application/pdf" hidden></label><button id="privacyBtn" aria-label="App lock"><svg viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></button></header>
+<div id="libraryTabs"><button id="homeTab" aria-pressed="true">Home</button><button id="libTab" aria-pressed="false">Library</button></div>
+<article id="home"><div id="landing">
 <div class="hero"><div class="stack"><div class="paper">PDF</div></div>
 <h1>Welcome to PDF Studio</h1><p>Scroll, draw and organize PDFs offline.</p>
 <label for="open" id="choose" class="primary pick">Open PDF File</label></div>
 <div class="scanbar launch"><button id="newScan"><svg viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M3 12h18"/></svg>Scan pages</button><button id="newOcr"><svg viewBox="0 0 24 24"><path d="M3 5h15M3 10h7M3 15h5m12-1a4 4 0 1 1-8 0 4 4 0 0 1 8 0m-1 3 4 4"/></svg>OCR PDF</button></div><h3>Editing &amp; export</h3><div class="grid actions"><button data-job="sign">Sign PDF</button><button data-job="compress">Compress</button><button data-job="protect">Protect</button><button data-job="text">Edit text</button><button data-job="redact">Redact</button><button data-job="image">Add image</button><button data-job="photos">Photos → PDF</button><button data-job="export">PDF → Image</button></div><h3>Page tools</h3>
 <div class="grid"><button id="merge">Merge</button><button id="extract">Extract</button><button id="rotate">Rotate</button><button id="stamp">Watermark</button><button id="paginate">Number</button><button id="parity">Odd / even</button></div>
-<h3>Pinned files</h3><div id="library"></div>
+<h3>Pinned files</h3></div><div id="catalog" hidden>
+<div class="libhead"><h1>Library</h1><label class="pick">+ Add PDFs<input id="importFiles" type="file" accept="application/pdf" multiple hidden></label></div>
+<input type="search" id="libQuery" aria-label="Search library" placeholder="Search names, tags and PDF text">
+<div class="libhead"><label class="check"><input type="checkbox" id="inText" checked>Search inside</label><select id="sortFiles" aria-label="Sort library"><option value="recent">Recent</option><option value="name">Name A–Z</option><option value="size">Largest first</option></select></div>
+<div id="filters"><button id="every">All PDFs</button><button id="stars">★ Favorites</button><button id="addFolder">+ Folder</button></div>
+<div class="libhead"><select id="folders" aria-label="Folder"></select><button id="changeFolder" hidden>Edit folder</button><select id="tagList" aria-label="Tag"></select></div>
+<div id="libStatus" role="status"></div>
+</div>
+<div id="library"></div>
 </article>
 <footer hidden><button id="prev" aria-label="Previous"></button><input id="page" type="number" aria-label="Page"><span id="count"></span><button id="next" aria-label="Next"></button><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></footer>
 <div id="palette" hidden><div class="modes"><button data-tool="highlight">Highlight</button><button data-tool="pen">Pen</button><button data-tool="underline">Underline</button><button id="finish">Done</button></div><div class="colors"><button aria-label="Blue" data-ink="#245ad6"></button><button aria-label="Black" data-ink="#202020"></button><button aria-label="Yellow" data-ink="#ffde36"></button><button aria-label="Green" data-ink="#58df99"></button><button aria-label="Pink" data-ink="#ff82bb"></button><button id="undo" aria-label="Undo">↶</button><button id="redo" aria-label="Redo">↷</button></div></div><main hidden><div id="stack"></div></main>
 <nav hidden><button id="list">Pages</button><button id="find">Search</button><button id="marks">Saved</button><button id="notes">Notes</button><button id="tools">Tools</button></nav>
 <div role="status" id="msg"></div>
 <dialog><div class="row"><h2></h2><button id="close">Done</button></div>
+<section id="folderPanel">
+<label>Folder name<input id="folderName" maxlength="48" autocomplete="off"></label>
+<button id="saveFolder" class="primary">Save folder</button>
+<button id="dropFolder">Remove folder and keep PDFs</button>
+</section>
+<section id="filePanel">
+<p id="fileLabel"></p>
+<label>Folder<select id="fileFolder"></select></label>
+<label>Tags, separated by commas<input id="fileTags" maxlength="220" placeholder="Lecture, Physics, Exam"></label>
+<button id="saveMeta" class="primary">Save changes</button>
+<button id="dropCopy">Remove saved copy</button>
+<p>Removing the copy keeps the original, notes and reading position.</p>
+</section>
+<section id="privacy">
+<h3>Privacy</h3>
+<p>App lock asks Android to confirm your identity on launch and after PDF Studio goes into the background. This includes returning from the camera or file picker.</p>
+<p>Use supported biometrics or your screen lock. This setting controls access to the app. Use Protect to encrypt an exported PDF.</p>
+<button id="toggleLock" class="primary">Enable app lock</button>
+<p id="lockStatus" role="status"></p>
+</section>
 <section id="scanner">
 <div id="acquire">
 <div class="scanbar"><label class="pick">Camera<input hidden type="file" accept="image/*" capture="environment" id="shot"></label><label class="pick">Add photos<input hidden type="file" multiple accept="image/jpeg,image/png" id="gallery"></label></div>

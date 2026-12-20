@@ -10,6 +10,7 @@ import java.io.*;
 public class Reader extends Activity {
     private ValueCallback<Uri[]> picker;
     private WebView view;
+    private AppLock lock;
     private Uri capture;
     private static final int GRANT=Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
 
@@ -32,6 +33,7 @@ public class Reader extends Activity {
         view = new WebView(this);
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(view);
+        lock=new AppLock(this,root,view);
         setContentView(root);
         root.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
@@ -84,6 +86,8 @@ public class Reader extends Activity {
             }
         });
         view.addJavascriptInterface(new Object(){
+            @JavascriptInterface public boolean lockEnabled(){return lock.enabled();}
+            @JavascriptInterface public void toggleLock(){runOnUiThread(lock::toggle);}
             @JavascriptInterface public void clearShot(){runOnUiThread(Reader.this::releaseCapture);}
             @JavascriptInterface public synchronized boolean save(String data){
                 return write(data,"pdf");
@@ -104,6 +108,10 @@ public class Reader extends Activity {
 
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==AppLock.REQUEST){
+            lock.credentialResult(result==RESULT_OK);
+            return;
+        }
         boolean ok=result==RESULT_OK && data!=null;
         if(code==3 && picker!=null){
             boolean ready=false;
@@ -137,7 +145,11 @@ public class Reader extends Activity {
     private void notice(String text){
         runOnUiThread(()->Toast.makeText(this,text,Toast.LENGTH_SHORT).show());
     }
+    @Override protected void onResume(){super.onResume();lock.resume();}
+    @Override protected void onStop(){lock.stop();super.onStop();}
+    @Override protected void onDestroy(){lock.destroy();super.onDestroy();}
     @Override public void onBackPressed(){
+        if(lock.blocked()){moveTaskToBack(true);return;}
         view.evaluateJavascript("window.back ? window.back() : false",r->{if(!"true".equals(r)) finish();});
     }
 }

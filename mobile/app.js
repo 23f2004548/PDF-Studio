@@ -1,3 +1,4 @@
+import * as shelf from './library.js'
 import * as scanner from './scan.js'
 import * as studio from './studio.js'
 import * as pdf from './pdf.js'
@@ -188,7 +189,7 @@ $('#open').onchange=async e=>{
   e.target.value=''
   await load(file)
 }
-async function load(file){
+async function load(file,target){
   if(!file||busy)return
   busy=true
   tell('Opening document…')
@@ -236,7 +237,7 @@ async function load(file){
     $('#range').value='1-'+doc.numPages
     zoom=1
     tell('')
-    await show(Number(localStorage.getItem('position-'+key))||1)
+    await show(target||Number(localStorage.getItem('position-'+key))||1)
     if(action==='scanPdf')scanner.open(panel,doc)
     else if(action.startsWith('job-'))studio.start(action.slice(4),doc,page,sourceSize,panel)
     else if(action && doc){
@@ -281,7 +282,7 @@ modal.onclose=()=>searchId++
 window.back=()=>{
   if(studio.locked()||scanner.locked())return true
   if(modal.open){modal.close();return true}
-  if(!doc)return false
+  if(!doc)return shelf.back()
   if(!$('#palette').hidden){marking(false);return true}
   reading(false)
   clearView()
@@ -290,6 +291,7 @@ window.back=()=>{
   for(const el of [area,$('nav'),$('footer')])el.hidden=true
   $('#home').hidden=false
   $('#title').textContent='PDF Studio'
+  refresh()
   return true
 }
 function persist(){
@@ -463,28 +465,15 @@ async function refresh(){
     const keys=await files('getAllKeys')
     $('#pin').classList.toggle('active',keys.includes(key))
     $('#pin').setAttribute('aria-pressed',String(keys.includes(key)))
-    const list=$('#library')
-    list.replaceChildren()
-    for(const id of keys){
-      const row=document.createElement('div'), open=document.createElement('button'), remove=document.createElement('button')
-      row.className='row'
-      open.textContent=localStorage.getItem('name-'+id)||'Saved PDF'
-      open.onclick=async()=>{
-        action=''
-        try{await load(await files('get',id))}catch{tell('Unable to reopen this copy.')}
-      }
-      remove.textContent='×'
-      remove.setAttribute('aria-label','Remove pinned copy')
-      remove.onclick=()=>unpin(id)
-      row.append(open,remove)
-      list.append(row)
-    }
+    if(doc&&keys.includes(key))shelf.touch(key,sourceSize)
+    shelf.refresh(keys)
   }catch{tell('Pinned files unavailable.')}
 }
 async function unpin(id){
   try{
     await files('delete',id)
     localStorage.removeItem('name-'+id)
+    shelf.remove(id)
     await refresh()
     tell('Pinned copy removed. Original unchanged.')
   }catch{tell('Could not remove copy.')}
@@ -501,6 +490,12 @@ on('pin',async()=>{
     tell('Copy pinned on this device.')
   }catch{tell('Could not save a copy. Check device storage.')}
 })
+shelf.connect({files,pdf,unpin,panel,tell,open:async(id,target)=>{
+  action=''
+  shelf.cancel()
+  try{await load(await files('get',id),target)}
+  catch{tell('Unable to reopen this copy.')}
+}})
 refresh()
 
 const distance=([a,b])=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
