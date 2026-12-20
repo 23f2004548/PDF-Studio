@@ -8,7 +8,7 @@ Use Node 22.18+, JDK 17, Android SDK platform 35 and build tools 35.0.0 on Linux
     (cd mobile && npm ci --ignore-scripts)
     bash mobile/build.sh
 
-The signer prompts for a password. Keep signing keys outside the repository. The output is mobile/out/PDF-Studio-1.4.apk. Use the same signing key for upgrades.
+The signer prompts for a password. Keep signing keys outside the repository. The output is mobile/out/PDF-Studio-1.5.apk. Use the same signing key for upgrades.
 
 Check on Android by opening a three-page text PDF, searching for a word on the second page, saving a note and bookmark, and reopening the same file. Export pages 3,1 with a right rotation and append the original. Verify five pages, only the first two rotated. Check cancellation in both file pickers.
 
@@ -48,3 +48,13 @@ Use the home shortcuts or open Tools in the reader. Saving always prompts for a 
 ### Smoke test
 
 With a built APK and its unpackaged assets in mobile/out/assets, use a temporary directory for test fixtures. Install Playwright, Pillow and PyMuPDF, then run the Python test under mobile/tests. The test uses Chromium and a simulated Android save bridge. Verify the system file picker and save flow separately on Android.
+
+## Android 1.5
+
+**Scan pages** opens a multi-page scan. Tap Camera to invoke the system camera or Add photos to select JPG and PNG files. The camera receives temporary access to one cache file. The app reads the returned photo into memory, then removes the file. Use the arrows to review pages, drag a rectangle to crop, rotate, and choose original color, grayscale or black and white. Reset crop restores the full frame. Clear Recognize printed English for an image-only PDF.
+
+**OCR PDF** accepts an existing document. From the reader, tap Tools → Make PDF searchable. Select page numbers or ranges, then create the copy. Review the recognized text, copy it or save the PDF before tapping Done. Processing is local and cancellable. The APK includes Tesseract.js and the English best_int model, so no model download is needed.
+
+The scan export rebuilds selected pages as JPEG images. The invisible text layer approximates each recognized line. Recognition may miss handwriting, low contrast, uncommon characters and non-English text. Original links, forms, signatures and reader notes are not preserved. Keep the original. Combined photo input is limited to 32 MB. Use smaller page ranges if a long job exceeds device memory or the output limit.
+
+After building, run `python mobile/tests/scan.py` and `python mobile/tests/smoke.py` with Playwright Chromium, PyMuPDF and Pillow. The tests use simulated file inputs and Android save callbacks. On a phone, check camera success and cancellation, full-resolution images, portrait rotation, system document saving and reopening saved files in airplane mode.

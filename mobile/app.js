@@ -1,3 +1,4 @@
+import * as scanner from './scan.js'
 import * as studio from './studio.js'
 import * as pdf from './pdf.js'
 import { organize, subset } from '../ui/src/organize.ts'
@@ -236,7 +237,8 @@ async function load(file){
     zoom=1
     tell('')
     await show(Number(localStorage.getItem('position-'+key))||1)
-    if(action.startsWith('job-'))studio.start(action.slice(4),doc,page,sourceSize,panel)
+    if(action==='scanPdf')scanner.open(panel,doc)
+    else if(action.startsWith('job-'))studio.start(action.slice(4),doc,page,sourceSize,panel)
     else if(action && doc){
       if(action==='rotate')$('#organize select').value='90'
       if(action==='extract')$('#range').value=page
@@ -277,7 +279,7 @@ function panel(id,title){
 on('close',()=>modal.close())
 modal.onclose=()=>searchId++
 window.back=()=>{
-  if(studio.locked())return true
+  if(studio.locked()||scanner.locked())return true
   if(modal.open){modal.close();return true}
   if(!doc)return false
   if(!$('#palette').hidden){marking(false);return true}
@@ -658,3 +660,10 @@ studio.connect((mode,home)=>{
     $('#open').click()
   }else studio.start(mode,doc,page,sourceSize,panel)
 })
+
+on('newScan',()=>scanner.open(panel))
+on('newOcr',()=>{
+  action='scanPdf'
+  $('#open').click()
+})
+on('readOcr',()=>scanner.open(panel,doc))

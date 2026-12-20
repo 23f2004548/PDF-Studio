@@ -10,11 +10,25 @@ import java.io.*;
 public class Reader extends Activity {
     private ValueCallback<Uri[]> picker;
     private WebView view;
+    private Uri capture;
+    private static final int GRANT=Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+
+    private void releaseCapture(){
+        if(capture==null)return;
+        revokeUriPermission(capture,GRANT);
+        try{Capture.file(this,capture).delete();}catch(IOException ignored){}
+        capture=null;
+    }
     private volatile byte[] pending;
     private static final String HOME = "https://studio.invalid/";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        String[] old=getCacheDir().list();
+        if(old!=null) for(String path:old) if(path.matches("scan-[a-f0-9-]{36}[.]jpg")){
+            File file=new File(getCacheDir(),path);
+            if(System.currentTimeMillis()-file.lastModified()>3600000)file.delete();
+        }
         view = new WebView(this);
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(view);
@@ -50,6 +64,19 @@ public class Reader extends Activity {
                 picker=cb;
                 boolean image=false;
                 for(String accept:p.getAcceptTypes()) if(accept.startsWith("image/")) image=true;
+                if(image && p.isCaptureEnabled()){
+                    releaseCapture();
+                    capture=Uri.parse("content://"+Capture.AUTH+"/scan-"+java.util.UUID.randomUUID()+".jpg");
+                    Intent camera=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
+                        .putExtra(android.provider.MediaStore.EXTRA_OUTPUT,capture).addFlags(GRANT);
+                    camera.setClipData(android.content.ClipData.newRawUri("Scan",capture));
+                    try{startActivityForResult(camera,3);}
+                    catch(android.content.ActivityNotFoundException|SecurityException ex){
+                        releaseCapture();picker.onReceiveValue(null);picker=null;
+                        notice("Camera unavailable. Add an existing photo instead.");
+                    }
+                    return true;
+                }
                 Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType(image?"image/*":"application/pdf").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,p.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
                 startActivityForResult(intent,1);
@@ -57,6 +84,7 @@ public class Reader extends Activity {
             }
         });
         view.addJavascriptInterface(new Object(){
+            @JavascriptInterface public void clearShot(){runOnUiThread(Reader.this::releaseCapture);}
             @JavascriptInterface public synchronized boolean save(String data){
                 return write(data,"pdf");
             }
@@ -77,7 +105,17 @@ public class Reader extends Activity {
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
         boolean ok=result==RESULT_OK && data!=null;
-        if(code==1 && picker!=null){
+        if(code==3 && picker!=null){
+            boolean ready=false;
+            if(capture!=null){
+                revokeUriPermission(capture,GRANT);
+                try{ready=result==RESULT_OK && Capture.file(this,capture).length()>0;}
+                catch(IOException ignored){}
+            }
+            picker.onReceiveValue(ready?new Uri[]{capture}:null);
+            picker=null;
+            if(!ready)releaseCapture();
+        }else if(code==1 && picker!=null){
             Uri[] files=null;
             if(ok && data.getClipData()!=null){
                 files=new Uri[data.getClipData().getItemCount()];

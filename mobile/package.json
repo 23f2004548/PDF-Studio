@@ -1,1 +1,1 @@
-{"name":"pdf-studio-mobile","private":true,"type":"module","dependencies":{"@neslinesli93/qpdf-wasm":"0.3.1"}}
+{"name":"pdf-studio-mobile","private":true,"type":"module","dependencies":{"@neslinesli93/qpdf-wasm":"0.3.1","@tesseract.js-data/eng":"1.0.0","tesseract.js":"6.0.1"}}

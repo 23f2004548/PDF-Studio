@@ -117,13 +117,23 @@ body.marking{grid-template-rows:48px 1fr auto}
 #studio select{background:#333}
 #studio p{font-size:13px}
 #studio #run{margin-top:6px}
+.scanbar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0}
+.scanbar button,.scanbar .pick{flex:1;font-size:14px;margin:0;text-align:center}
+.launch{margin:0 0 24px}.launch button,#readOcr{background:#233553;color:#c6dcff;font-size:14px;min-height:54px}
+#readOcr{width:100%;margin-bottom:12px}
+#sheetPreview{display:block;width:auto;height:auto;max-width:94%;max-height:38dvh;margin:8px auto;touch-action:none}
+#scanStatus{font-size:14px;line-height:1.5;color:#a6ceff;margin:10px 0}
+#scanProgress,#stopScan{width:100%;accent-color:var(--blue)}
+#transcript{margin-top:20px}
+#scanPage{font-size:14px}
+#scanner p{font-size:13px}
 </style>
 <header><span class="paper" id="brand">PDF</span><button id="exit" hidden aria-label="Home"></button><b id="title">PDF Studio</b><button id="marker" aria-label="Annotate" hidden></button><button id="pin" aria-label="Pin a copy to this device" hidden></button><label class="pick" id="browse" hidden>Open<input id="open" type="file" accept="application/pdf" hidden></label></header>
 <article id="home">
 <div class="hero"><div class="stack"><div class="paper">PDF</div></div>
 <h1>Welcome to PDF Studio</h1><p>Scroll, draw and organize PDFs offline.</p>
 <label for="open" id="choose" class="primary pick">Open PDF File</label></div>
-<h3>Editing &amp; export</h3><div class="grid actions"><button data-job="sign">Sign PDF</button><button data-job="compress">Compress</button><button data-job="protect">Protect</button><button data-job="text">Edit text</button><button data-job="redact">Redact</button><button data-job="image">Add image</button><button data-job="photos">Photos → PDF</button><button data-job="export">PDF → Image</button></div><h3>Page tools</h3>
+<div class="scanbar launch"><button id="newScan"><svg viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M3 12h18"/></svg>Scan pages</button><button id="newOcr"><svg viewBox="0 0 24 24"><path d="M3 5h15M3 10h7M3 15h5m12-1a4 4 0 1 1-8 0 4 4 0 0 1 8 0m-1 3 4 4"/></svg>OCR PDF</button></div><h3>Editing &amp; export</h3><div class="grid actions"><button data-job="sign">Sign PDF</button><button data-job="compress">Compress</button><button data-job="protect">Protect</button><button data-job="text">Edit text</button><button data-job="redact">Redact</button><button data-job="image">Add image</button><button data-job="photos">Photos → PDF</button><button data-job="export">PDF → Image</button></div><h3>Page tools</h3>
 <div class="grid"><button id="merge">Merge</button><button id="extract">Extract</button><button id="rotate">Rotate</button><button id="stamp">Watermark</button><button id="paginate">Number</button><button id="parity">Odd / even</button></div>
 <h3>Pinned files</h3><div id="library"></div>
 </article>
@@ -132,6 +142,26 @@ body.marking{grid-template-rows:48px 1fr auto}
 <nav hidden><button id="list">Pages</button><button id="find">Search</button><button id="marks">Saved</button><button id="notes">Notes</button><button id="tools">Tools</button></nav>
 <div role="status" id="msg"></div>
 <dialog><div class="row"><h2></h2><button id="close">Done</button></div>
+<section id="scanner">
+<div id="acquire">
+<div class="scanbar"><label class="pick">Camera<input hidden type="file" accept="image/*" capture="environment" id="shot"></label><label class="pick">Add photos<input hidden type="file" multiple accept="image/jpeg,image/png" id="gallery"></label></div>
+<div id="review" hidden>
+<div class="scanbar"><button id="scanPrev">‹</button><b id="scanPage"></b><button id="scanNext">›</button></div>
+<canvas id="sheetPreview" aria-label="Drag a box to crop"></canvas>
+<p>Drag a box to crop. Each page keeps its own settings.</p>
+<div class="scanbar"><button id="turn">Rotate</button><button id="restore">Reset crop</button><button id="discard">Remove</button></div>
+<select id="look" aria-label="Page appearance"><option value="color">Original color</option><option value="grey">Grayscale</option><option value="paper">Black &amp; white</option></select>
+</div>
+<label class="check"><input id="useOcr" type="checkbox" checked>Recognize printed English</label>
+</div>
+<label id="ocrRange">Pages to recognize<input id="scanRange" placeholder="1-3, 5"></label>
+<p id="scanInfo">Offline English OCR. Selected pages become images with a searchable text layer. Check the result for recognition errors.</p>
+<div id="scanStatus" role="status"></div>
+<progress id="scanProgress" hidden max="1"></progress>
+<button id="scanRun" class="primary">Create searchable PDF</button>
+<button id="stopScan" hidden>Cancel processing</button>
+<div id="transcript" hidden><h3>Recognized text</h3><textarea readonly id="words" aria-label="Recognized text"></textarea><div class="scanbar"><button id="copyWords">Copy text</button><button id="saveScan">Save PDF</button></div></div>
+</section>
 <section id="unlock">
 <label>Document password<input id="openPass" type="password" autocomplete="off"></label>
 <button id="readLocked" class="primary">Open document</button>
@@ -176,7 +206,7 @@ body.marking{grid-template-rows:48px 1fr auto}
 <section id="search"><form><input placeholder="Find text in this PDF" required type="search" id="query"><button class="primary">Search pages</button></form></section>
 <section id="bookmark"><button class="primary" id="toggle"></button></section>
 <section id="note"><textarea placeholder="Write a note for this page…"></textarea><p>Saved automatically on this device.</p></section>
-<section id="organize"><div class="grid actions"><button data-job="sign">Sign PDF</button><button data-job="compress">Compress</button><button data-job="protect">Protect</button><button data-job="text">Edit text</button><button data-job="redact">Redact</button><button data-job="image">Add image</button><button data-job="export">PDF → Image</button></div><label>Pages in order (e.g. 3, 1-2)<input id="range"></label><div class="row"><button id="current">Current</button><button id="all">All</button><button id="reverse">Reverse</button></div>
+<section id="organize"><button id="readOcr">Make PDF searchable</button><div class="grid actions"><button data-job="sign">Sign PDF</button><button data-job="compress">Compress</button><button data-job="protect">Protect</button><button data-job="text">Edit text</button><button data-job="redact">Redact</button><button data-job="image">Add image</button><button data-job="export">PDF → Image</button></div><label>Pages in order (e.g. 3, 1-2)<input id="range"></label><div class="row"><button id="current">Current</button><button id="all">All</button><button id="reverse">Reverse</button></div>
 <div class="row"><button id="odd">Odd</button><button id="even">Even</button><button id="savedPages">Bookmarked</button></div>
 <label>Rotate selected pages<select><option value="0">Keep orientation</option><option value="90">90° right</option><option value="180">180°</option><option value="270">90° left</option></select></label>
 <label class="pick">+ Append PDFs<input type="file" id="extras" multiple accept="application/pdf" hidden></label><div id="files"></div>
@@ -187,4 +217,4 @@ body.marking{grid-template-rows:48px 1fr auto}
 <p>Numbers and watermarks apply to appended pages too. Annotations become permanent in the copy. Notes stay private. Forms and signatures may be lost.</p>
 <button id="save" class="primary">Save new PDF</button></section>
 <div id="error" role="alert"></div><div id="results"></div></dialog>
-<script type="module" src="./app.js"></script></html>
+<script src="./tesseract.min.js"></script><script type="module" src="./app.js"></script></html>
