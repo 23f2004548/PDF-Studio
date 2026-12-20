@@ -1,5 +1,5 @@
 import * as pdf from './pdf.js'
-import { organize } from '../ui/src/organize.ts'
+import { organize, subset } from '../ui/src/organize.ts'
 pdf.GlobalWorkerOptions.workerSrc='./worker.js'
 const $=s=>document.querySelector(s)
 const on=(id,fn)=>$('#'+id).onclick=fn
@@ -67,6 +67,9 @@ async function load(file){
     for(const el of [area,$('nav'),$('footer')])el.hidden=false
     $('#count').textContent='/ '+doc.numPages
     $('#query').value=''
+    $('#watermark').value=''
+    $('#numbers').checked=$('#highlights').checked=false
+    $('#even').disabled=doc.numPages<2
     $('#extras').value=''
     $('#files').textContent=''
     $('select').value='0'
@@ -77,7 +80,15 @@ async function load(file){
     if(action && doc){
       if(action==='rotate')$('select').value='90'
       if(action==='extract')$('#range').value=page
-      panel('organize',{merge:'Merge PDFs',extract:'Extract pages',rotate:'Rotate pages'}[action])
+      panel('organize',{merge:'Merge PDFs',extract:'Extract pages',rotate:'Rotate pages',
+        stamp:'Add watermark',paginate:'Number pages',parity:'Odd or even pages'}[action])
+      if(action==='paginate')$('#numbers').checked=true
+      if(action==='parity')$('#odd').click()
+      if(action==='stamp'||action==='paginate'){
+        const field=action==='stamp'?$('#watermark'):$('#numbers')
+        field.scrollIntoView({block:'center'})
+        field.focus({preventScroll:true})
+      }
     }
     action=''
   }catch(err){tell(err.message.startsWith('Choose')?err.message:'Cannot open PDF. Check the file and use an unencrypted copy.')}
@@ -94,7 +105,12 @@ function panel(id,title){
   $('h2').textContent=title
   $('#results').replaceChildren()
   $('#error').textContent=''
+  if(id==='organize'){
+    $('#savedPages').disabled=!data.marks.length
+    $('#highlights').disabled=!Object.values(data.highlights||{}).some(list=>list.length)
+  }
   modal.showModal()
+  modal.scrollTop=0
 }
 on('close',()=>modal.close())
 modal.onclose=()=>searchId++
@@ -162,6 +178,9 @@ $('form').onsubmit=async e=>{
   }catch{status.textContent='Search interrupted.'}
 }
 on('tools',()=>panel('organize','Organize pages'))
+on('odd',()=>$('#range').value=subset(doc.numPages,true))
+on('even',()=>$('#range').value=subset(doc.numPages,false))
+on('savedPages',()=>$('#range').value=data.marks.join(', '))
 on('current',()=>$('#range').value=page)
 on('all',()=>$('#range').value='1-'+doc.numPages)
 on('reverse',()=>$('#range').value=doc.numPages+'-1')
@@ -175,7 +194,10 @@ on('save',async()=>{
     const extra=Array.from($('#extras').files)
     const bytes=await doc.getData()
     if(extra.reduce((size,f)=>size+f.size,bytes.length)>32000000)throw Error('Use less than 32 MB in total.')
-    const out=await organize(bytes,$('#range').value,+$('select').value,extra)
+    const out=await organize(bytes,$('#range').value,+$('select').value,extra,{
+      numbers:$('#numbers').checked, watermark:$('#watermark').value,
+      highlights:$('#highlights').checked ? data.highlights : undefined
+    })
     if(out.length>36000000)throw Error('Export too large. Select fewer pages.')
     const reader=new FileReader()
     const url=await new Promise((resolve,reject)=>{
@@ -185,7 +207,7 @@ on('save',async()=>{
     })
     if(!window.Studio.save(url.split(',')[1]))throw Error('Save unavailable.')
     modal.close()
-  }catch(e){$('#error').textContent=e.message}
+  }catch(e){$('#error').textContent=e.message;$('#error').scrollIntoView({block:'nearest'})}
   finally{busy=false;$('#save').disabled=false}
 })
 
@@ -195,6 +217,9 @@ const icons={
   prev:'M15 6l-6 6 6 6',next:'M9 6l6 6-6 6',
   pin:'M8 3h8l-1 7 4 4v1H5v-1l4-4zM12 15v7',
   choose:'M2 7V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v2M2 7v12a1 1 0 0 0 1 1h16l3-10H5L3 20',
+  stamp:'M4 20h16M3 17v-3h18v3zM9 14l1-5a4 4 0 1 1 4 0l1 5',
+  paginate:'M10 3 6 21M18 3l-4 18M4 9h17M3 15h17',
+  parity:'M3 4h7v16H3zM14 4h7v16h-7zM6 9h1v6M16 10q2-3 3 0l-3 5h3',
   merge:'M8 7h12v14H8zM4 16H3V3h12v1M11 14h6m-3-3v6',
   extract:'M10 4H4v16h12v-5M13 3h8v8M21 3 10 14',
   rotate:'M3 10a9 9 0 1 1 2 8M3 4v6h6M10 9h5v7h-5z',
@@ -214,7 +239,7 @@ function reading(enabled){
   $('#brand').hidden=enabled
 }
 on('exit',()=>window.back())
-for(const mode of ['merge','extract','rotate'])on(mode,()=>{
+for(const mode of ['merge','extract','rotate','stamp','paginate','parity'])on(mode,()=>{
   action=mode
   $('#open').click()
 })

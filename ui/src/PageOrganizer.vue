@@ -7,6 +7,12 @@ const props = defineProps<{
   current: number
 }>()
 const range = ref('1-' + props.pdf.numPages)
+const watermark = ref('')
+const numbers = ref(false)
+async function selectParity(odd: boolean) {
+  const { subset } = await import('./organize')
+  range.value = subset(props.pdf.numPages, odd)
+}
 const angle = ref(0)
 const files = shallowRef<File[]>([])
 const busy = ref(false)
@@ -22,7 +28,7 @@ async function download() {
   message.value = ''
   try {
     const { organize } = await import('./organize')
-    const bytes = await organize(await props.pdf.getData(), range.value, angle.value, files.value)
+    const bytes = await organize(await props.pdf.getData(), range.value, angle.value, files.value, { watermark: watermark.value, numbers: numbers.value })
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }))
     link.download = props.name.replace(/\.pdf$/i, '') + '-organized.pdf'
@@ -49,6 +55,8 @@ async function download() {
           <button type="button" @click="range = String(current)">Current</button>
           <button type="button" @click="range = '1-' + pdf.numPages">All</button>
           <button type="button" @click="range = pdf.numPages + '-1'">Reverse</button>
+          <button type="button" @click="selectParity(true)">Odd</button>
+          <button type="button" :disabled="pdf.numPages < 2" @click="selectParity(false)">Even</button>
         </div>
         <label>Rotate selected pages
           <select v-model="angle">
@@ -64,6 +72,10 @@ async function download() {
         <ol v-if="files.length">
           <li v-for="(file, index) in files" :key="index">{{ file.name }}</li>
         </ol>
+        <label>Watermark on all pages
+          <input v-model="watermark" maxlength="60" placeholder="Optional, e.g. Draft" />
+        </label>
+        <label><input type="checkbox" v-model="numbers" /> Number all pages</label>
         <small>Use ranges like 3, 1-2. Local notes and highlights are excluded. Forms, signatures and bookmarks may be lost.</small>
         <button class="export" type="submit">{{ busy ? 'Preparing…' : 'Export new PDF' }}</button>
       </fieldset>
@@ -85,4 +97,5 @@ button:hover { border-color: var(--accent-2); }
 .export { background: #3059be; color: white; padding: 8px; }
 ol { margin: 0; padding-left: 20px; }
 small { font-size: 11px; line-height: 1.45; }
+input[type="checkbox"] { width:auto; display:inline; }
 </style>
