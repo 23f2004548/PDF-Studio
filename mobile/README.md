@@ -5,13 +5,14 @@ Offline Android 8+ app with an up-to-date Android System WebView. The packaged r
 Use Node 22.18+, JDK 17, Android SDK platform 35 and build tools 35.0.0 on Linux. Set ANDROID_HOME and KEYSTORE (absolute path to a private signing keystore). From the repository root run
 
     (cd ui && npm ci --ignore-scripts && node --test tests/organize.mjs)
+    (cd mobile && npm ci --ignore-scripts)
     bash mobile/build.sh
 
-The signer prompts for a password. Keep signing keys outside the repository. The output is mobile/out/PDF-Studio-1.3.apk. Use the same signing key for upgrades.
+The signer prompts for a password. Keep signing keys outside the repository. The output is mobile/out/PDF-Studio-1.4.apk. Use the same signing key for upgrades.
 
 Check on Android by opening a three-page text PDF, searching for a word on the second page, saving a note and bookmark, and reopening the same file. Export pages 3,1 with a right rotation and append the original. Verify five pages, only the first two rotated. Check cancellation in both file pickers.
 
-The app limits total input to 32 MB. Notes and bookmarks live in local app storage and are excluded from exports. Clearing app data or uninstalling removes them. Scans require a text layer to search. Use unencrypted PDFs. Interactive forms and signatures may not survive export.
+The app limits total input to 32 MB. Notes and bookmarks live in local app storage and are excluded from exports. Clearing app data or uninstalling removes them. Scans require a text layer to search. Use unencrypted PDFs for editing. Password-protected PDFs can be opened for reading. Interactive forms and signatures may not survive export.
 
 ## Android 1.1
 
@@ -30,3 +31,20 @@ For desktop, open Document Pages and expand Organize & merge for odd/even select
 Continuous vertical scrolling is the default. Open Pages and tap the reading mode to switch to single-page swiping. The layout preference survives reopening. Pinch or double-tap to zoom around the point of interest. Fit resets the width. The renderer only mounts the visible pages and their immediate neighbors.
 
 Tap the marker and choose Highlight, Pen or Underline. Underlines follow the starting height of your drag. Use the arrows for page-specific undo and redo. Done returns to scrolling. Marks are local until you enable their inclusion under Organize. The exported PDF contains permanent marks. Redo history lasts until the document closes or you draw a new mark on that page.
+
+## Android 1.4
+
+Use the home shortcuts or open Tools in the reader. Saving always prompts for a destination. Choose a new filename to preserve the original.
+
+- Sign PDF accepts a drawing or uploaded PNG/JPEG. Drag a box to place a visual signature. It is not a certificate-backed signature.
+- Edit text replaces a rectangular area with a line of text, optionally on white. Add image fits an image inside a dragged box. Both flatten edited pages and leave unedited pages as PDF copies. These tools do not reflow paragraphs or match embedded fonts.
+- Redact rebuilds every page into a fresh PDF from opaque rendered images with the selected pixels painted black before encoding. The output loses search, links, annotations, document metadata from the source and form fields. Check every mask and repeated occurrence before sharing. The original remains sensitive.
+- Edits are temporary until saved. Done closes the sheet and clears these edits. Use Save edited copy before closing. The editing sheet does not include local reader annotations.
+- Compress uses qpdf for lossless optimization, or JPEG recompression of rendered pages for scans. If a result would be larger, no copy is offered.
+- Protect creates a password-protected copy using qpdf compiled to WebAssembly. Open a protected file with its password. Editing tools that use the original PDF structure require unencrypted inputs.
+- Photos to PDF accepts JPG and PNG, with reorderable pages. PDF to Image exports the selected page to PNG or JPEG. Android handles file selection and destinations.
+- Processing is local. Maximum combined input is 32 MB and output is 36 MB. Large scans may require smaller batches depending on device memory.
+
+### Smoke test
+
+With a built APK and its unpackaged assets in mobile/out/assets, use a temporary directory for test fixtures. Install Playwright, Pillow and PyMuPDF, then run the Python test under mobile/tests. The test uses Chromium and a simulated Android save bridge. Verify the system file picker and save flow separately on Android.

@@ -101,26 +101,82 @@ body.marking{grid-template-rows:48px 1fr auto}
 #palette{flex-direction:row;flex-wrap:wrap}
 #palette .colors{flex:auto;min-width:245px}
 }
+
+.actions {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:18px}
+.actions button{font-size:12px;padding:6px 2px;line-height:1.25}
+.actions button:nth-child(5) svg{color:#ff897a}
+#studio .row{justify-content:space-between;gap:4px;margin-bottom:10px}
+.tabs button{flex:1;font-size:13px;padding:5px}
+.tabs [aria-pressed=true]{background:#25395a;color:#bdd5ff}
+#proof,#pad{width:94%;display:block;background:white;touch-action:none;border-radius:5px;box-shadow:none;margin:10px auto}
+#pad{background:linear-gradient(#fff 79%,#ddd 80%,#fff 81%)}
+#studio .pick{margin:0;text-align:center;font-size:14px}
+#photoList span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#progress{padding:8px 0;line-height:1.5;color:#a6c6ff}
+#edits{font-size:13px;color:var(--muted)}
+#studio select{background:#333}
+#studio p{font-size:13px}
+#studio #run{margin-top:6px}
 </style>
 <header><span class="paper" id="brand">PDF</span><button id="exit" hidden aria-label="Home"></button><b id="title">PDF Studio</b><button id="marker" aria-label="Annotate" hidden></button><button id="pin" aria-label="Pin a copy to this device" hidden></button><label class="pick" id="browse" hidden>Open<input id="open" type="file" accept="application/pdf" hidden></label></header>
 <article id="home">
 <div class="hero"><div class="stack"><div class="paper">PDF</div></div>
 <h1>Welcome to PDF Studio</h1><p>Scroll, draw and organize PDFs offline.</p>
 <label for="open" id="choose" class="primary pick">Open PDF File</label></div>
-<h3>Quick tools</h3>
+<h3>Editing &amp; export</h3><div class="grid actions"><button data-job="sign">Sign PDF</button><button data-job="compress">Compress</button><button data-job="protect">Protect</button><button data-job="text">Edit text</button><button data-job="redact">Redact</button><button data-job="image">Add image</button><button data-job="photos">Photos → PDF</button><button data-job="export">PDF → Image</button></div><h3>Page tools</h3>
 <div class="grid"><button id="merge">Merge</button><button id="extract">Extract</button><button id="rotate">Rotate</button><button id="stamp">Watermark</button><button id="paginate">Number</button><button id="parity">Odd / even</button></div>
 <h3>Pinned files</h3><div id="library"></div>
 </article>
 <footer hidden><button id="prev" aria-label="Previous"></button><input id="page" type="number" aria-label="Page"><span id="count"></span><button id="next" aria-label="Next"></button><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="plus" aria-label="Zoom in">+</button></footer>
 <div id="palette" hidden><div class="modes"><button data-tool="highlight">Highlight</button><button data-tool="pen">Pen</button><button data-tool="underline">Underline</button><button id="finish">Done</button></div><div class="colors"><button aria-label="Blue" data-ink="#245ad6"></button><button aria-label="Black" data-ink="#202020"></button><button aria-label="Yellow" data-ink="#ffde36"></button><button aria-label="Green" data-ink="#58df99"></button><button aria-label="Pink" data-ink="#ff82bb"></button><button id="undo" aria-label="Undo">↶</button><button id="redo" aria-label="Redo">↷</button></div></div><main hidden><div id="stack"></div></main>
-<nav hidden><button id="list">Pages</button><button id="find">Search</button><button id="marks">Saved</button><button id="notes">Notes</button><button id="tools">Organize</button></nav>
+<nav hidden><button id="list">Pages</button><button id="find">Search</button><button id="marks">Saved</button><button id="notes">Notes</button><button id="tools">Tools</button></nav>
 <div role="status" id="msg"></div>
 <dialog><div class="row"><h2></h2><button id="close">Done</button></div>
+<section id="unlock">
+<label>Document password<input id="openPass" type="password" autocomplete="off"></label>
+<button id="readLocked" class="primary">Open document</button>
+</section>
+<section id="studio">
+<div id="editPages" class="row"><button id="backSheet">‹ Prev</button><b id="sheetNo"></b><button id="nextSheet">Next ›</button></div>
+<div id="editBox">
+<div class="row tabs"><button data-edit="sign">Sign</button><button data-edit="text">Text</button><button data-edit="image">Image</button><button data-edit="redact">Redact</button></div>
+<div id="signBox">
+<canvas id="pad" width="800" height="200" aria-label="Draw your signature"></canvas>
+<div class="row"><button id="wipe">Clear</button><label class="pick">Upload signature<input id="uploadSign" type="file" accept="image/png,image/jpeg" hidden></label></div>
+</div>
+<div id="textBox" hidden>
+<input id="caption" maxlength="180" placeholder="Type a line of text">
+<label class="check"><input id="replace" type="checkbox" checked>Replace area with white background</label>
+</div>
+<label id="imageBox" class="pick" hidden>Choose image<input type="file" accept="image/png,image/jpeg" id="insert" hidden></label>
+<p id="hint"></p>
+<div class="row"><button id="removeEdit">Undo last</button><span id="edits"></span></div>
+<canvas id="proof" aria-label="Page preview. Drag to place an edit"></canvas>
+<p>Each edited page becomes a still image. Redaction rebuilds every page as an image and discards embedded text, links, attachments and forms. Review all pages before sharing. Reader notes and pen marks are excluded.</p>
+</div>
+<div id="compressBox" hidden>
+<p id="sourceSize"></p>
+<label>Compression<select id="quality"><option value="lossless">Lossless · keep text</option><option value="high">Light · sharper scans</option><option value="medium">Balanced · smaller scans</option><option value="low">Strong · smallest scans</option></select></label>
+<p>Scan modes convert all pages to JPEG images. Search, forms and links will be lost. The original stays unchanged.</p>
+</div>
+<div id="protectBox" hidden>
+<p>Require a password to open a new copy. Keep it somewhere safe. The original stays unprotected.</p>
+<label>New password<input id="password" type="password" minlength="8" maxlength="64" autocomplete="new-password"></label>
+<label>Repeat password<input id="confirm" type="password" autocomplete="new-password"></label>
+</div>
+<div id="photoBox" hidden>
+<label class="pick">Choose photos<input id="photos" type="file" accept="image/png,image/jpeg" multiple hidden></label>
+<p>One image per page. Use the arrows to reorder.</p><div id="photoList"></div>
+</div>
+<div id="exportBox" hidden><label>Image format<select id="format"><option value="png">PNG · lossless</option><option value="jpeg">JPEG · smaller</option></select></label><p>Exports the displayed PDF page without local annotations.</p></div>
+<div id="progress" role="status"></div>
+<button id="run" class="primary">Save copy</button>
+</section>
 <section id="pages"><div class="row">Reading mode<button id="flow">Continuous</button></div><div class="row"><button id="before">Previous</button><span id="span"></span><button id="after">Next</button></div><div id="thumbs"></div></section>
 <section id="search"><form><input placeholder="Find text in this PDF" required type="search" id="query"><button class="primary">Search pages</button></form></section>
 <section id="bookmark"><button class="primary" id="toggle"></button></section>
 <section id="note"><textarea placeholder="Write a note for this page…"></textarea><p>Saved automatically on this device.</p></section>
-<section id="organize"><label>Pages in order (e.g. 3, 1-2)<input id="range"></label><div class="row"><button id="current">Current</button><button id="all">All</button><button id="reverse">Reverse</button></div>
+<section id="organize"><div class="grid actions"><button data-job="sign">Sign PDF</button><button data-job="compress">Compress</button><button data-job="protect">Protect</button><button data-job="text">Edit text</button><button data-job="redact">Redact</button><button data-job="image">Add image</button><button data-job="export">PDF → Image</button></div><label>Pages in order (e.g. 3, 1-2)<input id="range"></label><div class="row"><button id="current">Current</button><button id="all">All</button><button id="reverse">Reverse</button></div>
 <div class="row"><button id="odd">Odd</button><button id="even">Even</button><button id="savedPages">Bookmarked</button></div>
 <label>Rotate selected pages<select><option value="0">Keep orientation</option><option value="90">90° right</option><option value="180">180°</option><option value="270">90° left</option></select></label>
 <label class="pick">+ Append PDFs<input type="file" id="extras" multiple accept="application/pdf" hidden></label><div id="files"></div>

@@ -1,3 +1,4 @@
+import * as studio from './studio.js'
 import * as pdf from './pdf.js'
 import { organize, subset } from '../ui/src/organize.ts'
 pdf.GlobalWorkerOptions.workerSrc='./worker.js'
@@ -194,11 +195,28 @@ async function load(file){
     if(file.size>32000000)throw Error('Choose a PDF under 32 MB.')
     const bytes=new Uint8Array(await file.arrayBuffer())
     const hash=await crypto.subtle.digest('SHA-256',bytes)
-    const next=await pdf.getDocument({data:bytes,cMapUrl:new URL('./cmaps/',location.href).href,cMapPacked:true,
-      standardFontDataUrl:new URL('./standard_fonts/',location.href).href,wasmUrl:new URL('./wasm/',location.href).href}).promise
+    const task=pdf.getDocument({data:bytes,cMapUrl:new URL('./cmaps/',location.href).href,cMapPacked:true,
+      standardFontDataUrl:new URL('./standard_fonts/',location.href).href,wasmUrl:new URL('./wasm/',location.href).href})
+    let cancelPassword
+    task.onPassword=(submit,reason)=>{
+      panel('unlock',reason===2?'Incorrect password':'Protected PDF')
+      $('#openPass').value=''
+      $('#openPass').focus()
+      cancelPassword=()=>task.destroy()
+      modal.addEventListener('close',cancelPassword,{once:true})
+      $('#readLocked').onclick=()=>{
+        const pass=$('#openPass').value
+        $('#openPass').value=''
+        modal.removeEventListener('close',cancelPassword)
+        modal.close()
+        submit(pass)
+      }
+    }
+    const next=await task.promise
     clearView()
     doc?.destroy()
     doc=next
+    sourceSize=file.size
     key='studio-'+Array.from(new Uint8Array(hash)).join('-')
     data=JSON.parse(localStorage.getItem(key)||'{"marks":[],"notes":{}}')
     $('#title').textContent=file.name
@@ -213,13 +231,14 @@ async function load(file){
     $('#even').disabled=doc.numPages<2
     $('#extras').value=''
     $('#files').textContent=''
-    $('select').value='0'
+    $('#organize select').value='0'
     $('#range').value='1-'+doc.numPages
     zoom=1
     tell('')
     await show(Number(localStorage.getItem('position-'+key))||1)
-    if(action && doc){
-      if(action==='rotate')$('select').value='90'
+    if(action.startsWith('job-'))studio.start(action.slice(4),doc,page,sourceSize,panel)
+    else if(action && doc){
+      if(action==='rotate')$('#organize select').value='90'
       if(action==='extract')$('#range').value=page
       panel('organize',{merge:'Merge PDFs',extract:'Extract pages',rotate:'Rotate pages',
         stamp:'Add watermark',paginate:'Number pages',parity:'Odd or even pages'}[action])
@@ -258,6 +277,7 @@ function panel(id,title){
 on('close',()=>modal.close())
 modal.onclose=()=>searchId++
 window.back=()=>{
+  if(studio.locked())return true
   if(modal.open){modal.close();return true}
   if(!doc)return false
   if(!$('#palette').hidden){marking(false);return true}
@@ -335,7 +355,7 @@ on('save',async()=>{
     const extra=Array.from($('#extras').files)
     const bytes=await doc.getData()
     if(extra.reduce((size,f)=>size+f.size,bytes.length)>32000000)throw Error('Use less than 32 MB in total.')
-    const out=await organize(bytes,$('#range').value,+$('select').value,extra,{
+    const out=await organize(bytes,$('#range').value,+$('#organize select').value,extra,{
       numbers:$('#numbers').checked, watermark:$('#watermark').value,
       highlights:$('#highlights').checked ? data.highlights : undefined
     })
@@ -628,3 +648,13 @@ area.onpointerup=e=>{
   historyButtons()
 }
 area.onpointercancel=()=>{if(stroke){const n=stroke.page;stroke=null;paint(n)}}
+
+
+let sourceSize=0
+studio.connect((mode,home)=>{
+  if(mode==='photos')studio.start(mode,null,1,0,panel)
+  else if(home){
+    action='job-'+mode
+    $('#open').click()
+  }else studio.start(mode,doc,page,sourceSize,panel)
+})

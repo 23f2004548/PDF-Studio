@@ -6,7 +6,9 @@ jar="$ANDROID_HOME/platforms/android-35/android.jar"
 pdf=../ui/node_modules/pdfjs-dist
 rm -rf out
 mkdir -p out/classes out/assets
-cp assets/index.html out/assets
+vendor=node_modules/@neslinesli93/qpdf-wasm
+cp assets/index.html assets/process.js "$vendor"/dist/qpdf.{js,wasm} out/assets/
+cp "$vendor/LICENSE" out/assets/qpdf-wrapper-license.txt
 cp "$pdf"/legacy/build/pdf.min.mjs out/assets/pdf.js
 cp "$pdf"/legacy/build/pdf.worker.min.mjs out/assets/worker.js
 cp -r "$pdf"/{cmaps,standard_fonts,wasm,LICENSE} out/assets/
@@ -16,5 +18,5 @@ javac -source 8 -target 8 -classpath "$jar" -d out/classes Reader.java
 "$tools/aapt" package -f -M AndroidManifest.xml -I "$jar" -S res -A out/assets -F out/raw.apk
 (cd out && "$tools/aapt" add raw.apk classes.dex)
 "$tools/zipalign" -f 4 out/raw.apk out/aligned.apk
-"$tools/apksigner" sign --ks "${KEYSTORE:?Set KEYSTORE}" --out out/PDF-Studio-1.3.apk out/aligned.apk
-"$tools/apksigner" verify --verbose out/PDF-Studio-1.3.apk
+"$tools/apksigner" sign --ks "${KEYSTORE:?Set KEYSTORE}" --out out/PDF-Studio-1.4.apk out/aligned.apk
+"$tools/apksigner" verify --verbose out/PDF-Studio-1.4.apk

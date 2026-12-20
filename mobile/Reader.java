@@ -48,19 +48,26 @@ public class Reader extends Activity {
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p){
                 if(picker!=null) picker.onReceiveValue(null);
                 picker=cb;
+                boolean image=false;
+                for(String accept:p.getAcceptTypes()) if(accept.startsWith("image/")) image=true;
                 Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("application/pdf").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,p.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
+                    .setType(image?"image/*":"application/pdf").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,p.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
                 startActivityForResult(intent,1);
                 return true;
             }
         });
         view.addJavascriptInterface(new Object(){
             @JavascriptInterface public synchronized boolean save(String data){
+                return write(data,"pdf");
+            }
+            @JavascriptInterface public synchronized boolean write(String data,String format){
+                String mime="png".equals(format)?"image/png":"jpg".equals(format)?"image/jpeg":"application/pdf";
+                String ext=mime.startsWith("image/")?format:"pdf";
                 if(pending!=null || data.length()>48000000) return false;
                 pending=android.util.Base64.decode(data,0);
                 runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf")
-                    .putExtra(Intent.EXTRA_TITLE,"PDF Studio export.pdf"),2));
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
+                    .putExtra(Intent.EXTRA_TITLE,"PDF Studio export."+ext),2));
                 return true;
             }
         },"Studio");
@@ -84,8 +91,8 @@ public class Reader extends Activity {
             if(ok && bytes!=null) new Thread(()->{
                 try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
                     out.write(bytes);
-                }catch(Exception e){notice("Could not save PDF");return;}
-                notice("PDF saved");
+                }catch(Exception e){notice("Could not save file");return;}
+                notice("File saved");
             }).start();
         }
     }
